@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Put the uploaded files into an Android project
+        run: |
+          mkdir -p app/src/main/java/com/didi/phonecontroller app/src/main/assets
+          cp AndroidManifest.xml app/src/main/
+          cp MainActivity.java GamepadState.java app/src/main/java/com/didi/phonecontroller/
+          cp controller.html app/src/main/assets/
+          cat > settings.gradle <<'GRADLE'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "PhoneController"
+          include ':app'
+          GRADLE
+          cat > build.gradle <<'GRADLE'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          GRADLE
+          printf 'org.gradle.jvmargs=-Xmx2g\nandroid.useAndroidX=false\n' > gradle.properties
+          cat > app/build.gradle <<'GRADLE'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.didi.phonecontroller'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.didi.phonecontroller'
+                  minSdk 28
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          GRADLE
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneController-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
