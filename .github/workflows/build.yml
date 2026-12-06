@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -61,3 +64,13 @@ jobs:
         with:
           name: PhoneController-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Also publish the APK as a Release, so it has a simple download link (no zip, no sign-in)
+      - name: Publish APK on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PhoneController.apk
+          gh release delete latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create latest PhoneController.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Phone Controller (latest build)" --notes "Download PhoneController.apk below and install it on your phone."
